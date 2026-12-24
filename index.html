@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Nuova spesa</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #fff);
+    --text: var(--tg-theme-text-color, #111);
+    --hint: var(--tg-theme-hint-color, #888);
+    --card: var(--tg-theme-secondary-bg-color, #f2f2f5);
+    --accent: var(--tg-theme-button-color, #2a7de1);
+    --accent-text: var(--tg-theme-button-text-color, #fff);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 16px 16px 96px; background: var(--bg); color: var(--text);
+         font: 16px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  .amount { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 8px 0 20px; }
+  .amount input { width: 70%; border: 0; background: transparent; color: var(--text); text-align: right;
+                  font-size: 52px; font-weight: 600; outline: none; }
+  .amount span { font-size: 36px; color: var(--hint); }
+  label { display: block; font-size: 13px; color: var(--hint); margin: 0 4px 6px; text-transform: uppercase; letter-spacing: .04em; }
+  input.text { width: 100%; padding: 13px 14px; border: 0; border-radius: 12px; background: var(--card);
+               color: var(--text); font-size: 17px; outline: none; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
+  .chip { padding: 10px 4px; border-radius: 12px; background: var(--card); text-align: center; font-size: 13px;
+          border: 2px solid transparent; cursor: pointer; user-select: none; }
+  .chip .e { display: block; font-size: 24px; line-height: 1.2; }
+  .chip.on { border-color: var(--accent); }
+  .days { display: flex; gap: 8px; }
+  .days .chip { flex: 1; font-size: 15px; padding: 11px 4px; }
+  .err { color: #d33; text-align: center; min-height: 20px; font-size: 14px; }
+  #send { position: fixed; left: 16px; right: 16px; bottom: 16px; padding: 15px; border: 0; border-radius: 12px;
+          background: var(--accent); color: var(--accent-text); font-size: 17px; font-weight: 600; }
+  .tg #send { display: none; }
+</style>
+</head>
+<body>
+  <div class="amount"><input id="imp" inputmode="decimal" placeholder="0,00" autocomplete="off"><span>€</span></div>
+
+  <label for="desc">Cosa</label>
+  <input id="desc" class="text" placeholder="es. caffè ai colleghi" maxlength="60" autocomplete="off">
+
+  <label>Categoria</label>
+  <div class="grid" id="cats"></div>
+
+  <label>Quando</label>
+  <div class="days" id="days"></div>
+
+  <p class="err" id="err"></p>
+  <button id="send">Segna la spesa</button>
+
+<script>
+  // L'ordine deve restare uguale a CATEGORIE in bottoni.py: si invia l'indice.
+  const CATS = [["☕","bar e caffè"],["🍕","cibo fuori"],["🛒","spesa"],["🎁","regali"],["🚗","auto e trasporti"],
+                ["🏠","casa"],["🐾","animali"],["🎮","svago e hobby"],["👕","abbigliamento"],["💊","salute"],["📦","altro"]];
+  const tg = window.Telegram && Telegram.WebApp;
+  const inTg = !!(tg && tg.initData !== undefined && tg.platform !== "unknown");
+  let cat = null, back = 0;
+
+  const $ = id => document.getElementById(id);
+  CATS.forEach(([e, n], i) => {
+    const d = document.createElement("div");
+    d.className = "chip"; d.innerHTML = `<span class="e">${e}</span>${n}`;
+    d.onclick = () => { cat = i; [...$("cats").children].forEach((c, j) => c.classList.toggle("on", j === i)); haptic(); };
+    $("cats").appendChild(d);
+  });
+  ["Oggi", "Ieri", "2 giorni fa"].forEach((t, i) => {
+    const d = document.createElement("div");
+    d.className = "chip" + (i === 0 ? " on" : ""); d.textContent = t;
+    d.onclick = () => { back = i; [...$("days").children].forEach((c, j) => c.classList.toggle("on", j === i)); haptic(); };
+    $("days").appendChild(d);
+  });
+
+  function haptic() { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} }
+  function isoDay(n) {
+    const d = new Date(); d.setDate(d.getDate() - n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function submit() {
+    const v = parseFloat($("imp").value.replace(/\s/g, "").replace(",", "."));
+    if (!(v > 0) || v > 100000) return fail("Scrivi l'importo");
+    if (cat === null) return fail("Scegli una categoria");
+    const desc = $("desc").value.trim() || CATS[cat][1];
+    const data = JSON.stringify({ v: 1, imp: Math.round(v * 100) / 100, desc, cat, data: isoDay(back) });
+    if (inTg) { tg.sendData(data); }  // Telegram chiude la mini app e il bot riceve la spesa
+    else { $("err").style.color = "var(--hint)"; $("err").textContent = "Anteprima fuori da Telegram: " + data; }
+  }
+  function fail(msg) {
+    $("err").textContent = msg;
+    try { tg.HapticFeedback.notificationOccurred("error"); } catch (e) {}
+  }
+
+  if (inTg) {
+    document.body.classList.add("tg");
+    tg.ready(); tg.expand();
+    tg.MainButton.setText("Segna la spesa");
+    tg.MainButton.onClick(submit);
+    tg.MainButton.show();
+  }
+  $("send").onclick = submit;
+  $("imp").addEventListener("input", () => { $("err").textContent = ""; });
+  setTimeout(() => $("imp").focus(), 300);
+</script>
+</body>
+</html>
