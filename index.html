@@ -55,7 +55,8 @@
 <script>
   // L'ordine deve restare uguale a CATEGORIE in bottoni.py: si invia l'indice.
   const CATS = [["☕","bar e caffè"],["🍕","cibo fuori"],["🛒","spesa"],["🎁","regali"],["🚗","auto e trasporti"],
-                ["🏠","casa"],["🐾","animali"],["🎮","svago e hobby"],["👕","abbigliamento"],["💊","salute"],["📦","altro"]];
+                ["🏠","casa"],["🐾","animali"],["🎮","svago e hobby"],["👕","abbigliamento"],["💊","salute"],["📦","altro"],
+                ["💇","cura persona"],["💻","tecnologia"]];
   const tg = window.Telegram && Telegram.WebApp;
   const inTg = !!(tg && tg.initData !== undefined && tg.platform !== "unknown");
   let cat = null, back = 0;
